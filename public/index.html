@@ -254,6 +254,10 @@
   </main>
 
   <iframe id="webFrame" class="page-frame"></iframe>
+  <script src="uv/uv.bundle.js" defer></script>
+  <script src="uv/uv.config.js" defer></script>
+  <script src="register-sw.js" defer></script>
+
   <script>
     let tabCounter = 1;
     let activeTabId = 1;
@@ -326,27 +330,40 @@
       }
     }
 
-    function handleSearch(event) {
+    async function handleSearch(event) {
       event.preventDefault();
       const query = searchInput.value.trim();
       if (!query) return;
 
-      let targetUrl = "";
-      if (query.startsWith("http://") || query.startsWith("https://")) {
-        targetUrl = query;
-      } else if (query.includes(".") && !query.includes(" ")) {
-        targetUrl = "https://" + query;
-      } else {
-        targetUrl = "https://bing.com" + encodeURIComponent(query);
+      if (typeof registerSW === "function") {
+        try {
+          await registerSW();
+        } catch (err) {
+          console.error(err);
+        }
       }
 
-      tabsData[activeTabId] = { title: query, url: targetUrl };
+      let rawUrl = "";
+      if (query.startsWith("http://") || query.startsWith("https://")) {
+        rawUrl = query;
+      } else if (query.includes(".") && !query.includes(" ")) {
+        rawUrl = "https://" + query;
+      } else {
+        rawUrl = "https://google.com" + encodeURIComponent(query);
+      }
+
+      let proxyUrl = rawUrl;
+      if (typeof __uv$config !== "undefined") {
+        proxyUrl = __uv$config.prefix + __uv$config.encodeUrl(rawUrl);
+      }
+
+      tabsData[activeTabId] = { title: query, url: proxyUrl };
       const activeTabEl = document.querySelector(`.tab[data-id="${activeTabId}"] .tab-title`);
       if (activeTabEl) activeTabEl.textContent = query;
 
       homeView.style.display = "none";
       webFrame.style.display = "block";
-      webFrame.src = targetUrl;
+      webFrame.src = proxyUrl;
     }
   </script>
 </body>
